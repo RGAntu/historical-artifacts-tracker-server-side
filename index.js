@@ -3,7 +3,7 @@ const express = require("express");
 const cors = require("cors");
 const app = express();
 const port = process.env.PORT || 3000;
-const { MongoClient, ServerApiVersion } = require("mongodb");
+const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
 
 // Middleware
 app.use(cors());
@@ -43,6 +43,19 @@ async function run() {
         .limit(6)
         .toArray();
       res.send(result);
+    });
+
+    // Get single artifact by ID
+    app.get("/artifacts/:id", async (req, res) => {
+      const id = req.params.id;
+      try {
+        const artifact = await historicalArtifactsCollection.findOne({
+          _id: new ObjectId(id),
+        });
+        res.send(artifact);
+      } catch (error) {
+        res.status(500).send({ error: "Artifact not found" });
+      }
     });
 
     // Send a ping to confirm a successful connection
