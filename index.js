@@ -29,6 +29,22 @@ async function run() {
       .db("historicalArtifactsTracker")
       .collection("artifacts");
 
+    // Get all artifacts
+    app.get("/artifacts", async (req, res) => {
+      const result = await historicalArtifactsCollection.find().toArray();
+      res.send(result);
+    });
+
+    // Get featured artifacts (top 6 by likes)
+    app.get("/artifacts/featured", async (req, res) => {
+      const result = await historicalArtifactsCollection
+        .find()
+        .sort({ likes: -1 })
+        .limit(6)
+        .toArray();
+      res.send(result);
+    });
+
     // Send a ping to confirm a successful connection
     await client.db("admin").command({ ping: 1 });
     console.log(
