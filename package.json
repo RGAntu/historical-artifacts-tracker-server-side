@@ -4,5 +4,25 @@
     "dotenv": "^16.5.0",
     "express": "^5.1.0",
     "mongodb": "^6.17.0"
-  }
+  },
+  "name": "historical-artifacts-tracker-server",
+  "version": "1.0.0",
+  "main": "index.js",
+  "devDependencies": {},
+  "scripts": {
+    "start":"node index.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Programming-Hero-Web-Course4/b11a11-server-side-RGAntu.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Programming-Hero-Web-Course4/b11a11-server-side-RGAntu/issues"
+  },
+  "homepage": "https://github.com/Programming-Hero-Web-Course4/b11a11-server-side-RGAntu#readme",
+  "description": ""
 }
