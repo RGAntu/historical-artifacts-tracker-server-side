@@ -111,6 +111,22 @@ async function run() {
       res.send(result);
     });
 
+    // PATCH: Like artifact
+    app.patch("/artifacts/:id/like", async (req, res) => {
+      try {
+        const id = req.params.id;
+        const result = await historicalArtifactsCollection.updateOne(
+          { _id: new ObjectId(id) },
+          { $inc: { likes: 1 } }
+        );
+
+        res.send(result); // result.modifiedCount should be 1
+      } catch (error) {
+        console.error("Failed to update like count:", error);
+        res.status(500).send({ error: "Failed to update like count" });
+      }
+    });
+
     // Delete artifact by ID
     app.delete("/artifacts/:id", async (req, res) => {
       const id = req.params.id;
