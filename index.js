@@ -58,6 +58,15 @@ async function run() {
       }
     });
 
+    // Get artifacts by user email
+    app.get("/my-artifacts", async (req, res) => {
+      const email = req.query.email;
+      const result = await historicalArtifactsCollection
+        .find({ contributorEmail: email })
+        .toArray();
+      res.send(result);
+    });
+
     // POST: Add a new artifact
     app.post("/artifacts", async (req, res) => {
       const artifact = req.body;
