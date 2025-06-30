@@ -87,6 +87,32 @@ async function run() {
       }
     });
 
+    // Update artifact by ID
+    app.put("/artifacts/:id", async (req, res) => {
+      const id = req.params.id;
+      const updateData = req.body;
+      const filter = { _id: new ObjectId(id) };
+      const updateDoc = {
+        $set: {
+          name: updateData.name,
+          imageUrl: updateData.imageUrl,
+          type: updateData.type,
+          historicalContext: updateData.historicalContext,
+          createdAt: updateData.createdAt,
+          discoveredAt: updateData.discoveredAt,
+          discoveredBy: updateData.discoveredBy,
+          location: updateData.location,
+        },
+      };
+      const result = await historicalArtifactsCollection.updateOne(
+        filter,
+        updateDoc
+      );
+      res.send(result);
+    });
+
+    
+
     // Send a ping to confirm a successful connection
     await client.db("admin").command({ ping: 1 });
     console.log(
