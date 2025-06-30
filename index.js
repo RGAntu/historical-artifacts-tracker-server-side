@@ -58,6 +58,26 @@ async function run() {
       }
     });
 
+    // POST: Add a new artifact
+    app.post("/artifacts", async (req, res) => {
+      const artifact = req.body;
+
+      // Add initial values
+      artifact.likes = 0;
+      artifact.isLiked = false;
+      artifact.dateAdded = new Date().toISOString().split("T")[0];
+
+      try {
+        const result = await historicalArtifactsCollection.insertOne(artifact);
+        res.send({ success: true, insertedId: result.insertedId });
+      } catch (error) {
+        console.error("Failed to add artifact:", error);
+        res
+          .status(500)
+          .send({ success: false, message: "Failed to add artifact." });
+      }
+    });
+
     // Send a ping to confirm a successful connection
     await client.db("admin").command({ ping: 1 });
     console.log(
