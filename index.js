@@ -45,6 +45,23 @@ async function run() {
       res.send(result);
     });
 
+    // Search artifacts by name
+    app.get("/artifacts/search", async (req, res) => {
+      const search = req.query.name;
+
+      try {
+        const query = search ? { name: { $regex: search, $options: "i" } } : {};
+
+        const results = await historicalArtifactsCollection
+          .find(query)
+          .toArray();
+        res.send(results);
+      } catch (error) {
+        console.error("Search error:", error);
+        res.status(500).send({ error: "Failed to search artifacts" });
+      }
+    });
+
     // Get single artifact by ID
     app.get("/artifacts/:id", async (req, res) => {
       const id = req.params.id;
@@ -73,7 +90,7 @@ async function run() {
 
       // Add initial values
       artifact.likes = 0;
-      artifact.isLiked = false;
+      artifact.isLiked = [];
       artifact.dateAdded = new Date().toISOString().split("T")[0];
 
       try {
@@ -113,17 +130,33 @@ async function run() {
 
     // PATCH: Like artifact
     app.patch("/artifacts/:id/like", async (req, res) => {
+      const { id } = req.params;
+      const { email } = req.body;
+
+      if (!email) {
+        return res.status(400).send({ error: "Email is required" });
+      }
+
       try {
-        const id = req.params.id;
+        const filter = { _id: new ObjectId(id), likedBy: { $ne: email } };
+        const update = {
+          $inc: { likes: 1 },
+          $addToSet: { likedBy: email }, // Ensure unique entries
+        };
+
         const result = await historicalArtifactsCollection.updateOne(
-          { _id: new ObjectId(id) },
-          { $inc: { likes: 1 } }
+          filter,
+          update
         );
 
-        res.send(result); // result.modifiedCount should be 1
-      } catch (error) {
-        console.error("Failed to update like count:", error);
-        res.status(500).send({ error: "Failed to update like count" });
+        if (result.modifiedCount > 0) {
+          res.send({ success: true, message: "Artifact liked." });
+        } else {
+          res.send({ success: false, message: "Already liked or not found." });
+        }
+      } catch (err) {
+        console.error("Error liking artifact:", err);
+        res.status(500).send({ error: "Internal Server Error" });
       }
     });
 
