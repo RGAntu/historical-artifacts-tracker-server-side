@@ -23,7 +23,7 @@ const client = new MongoClient(uri, {
 async function run() {
   try {
     // Connect the client to the server	(optional starting in v4.7)
-    await client.connect();
+    // await client.connect();
 
     const historicalArtifactsCollection = client
       .db("historicalArtifactsTracker")
@@ -84,13 +84,33 @@ async function run() {
       res.send(result);
     });
 
+    //  Get liked artifacts for a user by email
+    app.get("/likedArtifacts", async (req, res) => {
+      const email = req.query.email;
+
+      if (!email) {
+        return res.status(400).send({ error: "Email is required" });
+      }
+
+      try {
+        const likedArtifacts = await historicalArtifactsCollection
+          .find({ likedBy: email })
+          .toArray();
+
+        res.send(likedArtifacts);
+      } catch (error) {
+        console.error("Error fetching liked artifacts:", error);
+        res.status(500).send({ error: "Failed to fetch liked artifacts" });
+      }
+    });
+
     // POST: Add a new artifact
     app.post("/artifacts", async (req, res) => {
       const artifact = req.body;
 
       // Add initial values
       artifact.likes = 0;
-      artifact.isLiked = [];
+      artifact.likedBy = [];
       artifact.dateAdded = new Date().toISOString().split("T")[0];
 
       try {
@@ -128,7 +148,7 @@ async function run() {
       res.send(result);
     });
 
-    // PATCH: Like artifact
+    // PATCH: Toggle Like/Dislike Artifact
     app.patch("/artifacts/:id/like", async (req, res) => {
       const { id } = req.params;
       const { email } = req.body;
@@ -138,25 +158,52 @@ async function run() {
       }
 
       try {
-        const filter = { _id: new ObjectId(id), likedBy: { $ne: email } };
-        const update = {
-          $inc: { likes: 1 },
-          $addToSet: { likedBy: email }, // Ensure unique entries
-        };
+        if (!ObjectId.isValid(id)) {
+          return res.status(400).send({ error: "Invalid artifact ID" });
+        }
 
-        const result = await historicalArtifactsCollection.updateOne(
-          filter,
-          update
+        const artifact = await historicalArtifactsCollection.findOne({
+          _id: new ObjectId(id),
+        });
+
+        if (!artifact) {
+          return res.status(404).send({ error: "Artifact not found" });
+        }
+
+        const alreadyLiked = artifact.likedBy?.includes(email);
+
+        const updateQuery = alreadyLiked
+          ? {
+              $inc: { likes: -1 },
+              $pull: { likedBy: email },
+            }
+          : {
+              $inc: { likes: 1 },
+              $addToSet: { likedBy: email },
+            };
+
+        const updateResult = await historicalArtifactsCollection.updateOne(
+          { _id: new ObjectId(id) },
+          updateQuery
         );
 
-        if (result.modifiedCount > 0) {
-          res.send({ success: true, message: "Artifact liked." });
+        if (updateResult.modifiedCount > 0) {
+          res.send({
+            success: true,
+            liked: !alreadyLiked,
+            message: alreadyLiked
+              ? "You removed your like from this artifact."
+              : "You liked this artifact.",
+          });
         } else {
-          res.send({ success: false, message: "Already liked or not found." });
+          res.send({
+            success: false,
+            message: "No changes made.",
+          });
         }
       } catch (err) {
-        console.error("Error liking artifact:", err);
-        res.status(500).send({ error: "Internal Server Error" });
+        console.error("Error toggling like:", err);
+        res.status(500).send({ error: "Internal server error" });
       }
     });
 
