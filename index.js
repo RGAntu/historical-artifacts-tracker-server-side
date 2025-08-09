@@ -3,11 +3,22 @@ const express = require("express");
 const cors = require("cors");
 const app = express();
 const port = process.env.PORT || 3000;
+const admin = require("firebase-admin");
 const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
+
+const decoded = Buffer.from(
+  process.env.FIREBASE_SERVICE_KEY,
+  "base64"
+).toString("utf8");
+const serviceAccount = JSON.parse(decoded);
 
 // Middleware
 app.use(cors());
 app.use(express.json());
+
+admin.initializeApp({
+  credential: admin.credential.cert(serviceAccount),
+});
 
 const uri = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.m3lhrmy.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`;
 
@@ -19,6 +30,34 @@ const client = new MongoClient(uri, {
     deprecationErrors: true,
   },
 });
+
+// verifyFireBaseToken
+const verifyFireBaseToken = async (req, res, next) => {
+  const authHeader = req.headers?.authorization;
+
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return res.status(401).send({ message: "unauthorized access" });
+  }
+
+  const token = authHeader.split(" ")[1];
+
+  try {
+    const decoded = await admin.auth().verifyIdToken(token);
+    req.decoded = decoded;
+  } catch (error) {
+    return res.status(401).send({ message: "unauthorized access" });
+  }
+  next();
+};
+
+// verifyEmailMatch
+const verifyEmailMatch = async (req, res, next) => {
+  if (req.query.email !== req.decoded.email) {
+    return res.status(403).send({ message: "forbidden access" });
+  }
+
+  next();
+};
 
 async function run() {
   try {
@@ -75,18 +114,34 @@ async function run() {
       }
     });
 
+
+
+
+    
+
     // Get artifacts by user email
-    app.get("/my-artifacts", async (req, res) => {
-      const email = req.query.email;
-      const result = await historicalArtifactsCollection
-        .find({ contributorEmail: email })
-        .toArray();
-      res.send(result);
-    });
+    app.get(
+      "/my-artifacts",
+      verifyFireBaseToken,
+      verifyEmailMatch,
+      async (req, res) => {
+        const email = req.query.email;
+
+        const result = await historicalArtifactsCollection
+          .find({ contributorEmail: email })
+          .toArray();
+        res.send(result);
+      }
+    );
+
+
+
+
+
 
     //  Get liked artifacts for a user by email
     app.get("/likedArtifacts", async (req, res) => {
-      const email = req.query.email;
+      const email = req.query.email?.toLowerCase();
 
       if (!email) {
         return res.status(400).send({ error: "Email is required" });
@@ -151,7 +206,7 @@ async function run() {
     // PATCH: Toggle Like/Dislike Artifact
     app.patch("/artifacts/:id/like", async (req, res) => {
       const { id } = req.params;
-      const { email } = req.body;
+      const email = req.body.email?.toLowerCase();
 
       if (!email) {
         return res.status(400).send({ error: "Email is required" });

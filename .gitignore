@@ -1,3 +1,4 @@
 node_modules
 .env
 .vercel
+historical-artifacts-firebase-adminsdk.json
