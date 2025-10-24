@@ -133,7 +133,7 @@ app.post("/artifacts/:id/comments", async (req, res) => {
   };
 
   try {
-    const result = await commentsCollection.updateOne(
+    const result = await historicalArtifactsCollection.updateOne(
       { _id: new ObjectId(id) },
       { $push: { comments: comment } }
     );
@@ -156,7 +156,7 @@ app.delete("/artifacts/:id/comments/:commentId", async (req, res) => {
 
   try {
     // Find artifact first
-    const artifact = await commentsCollection.findOne({
+    const artifact = await historicalArtifactsCollection.findOne({
       _id: new ObjectId(id),
     });
     if (!artifact) return res.status(404).json({ error: "Artifact not found" });
@@ -171,7 +171,7 @@ app.delete("/artifacts/:id/comments/:commentId", async (req, res) => {
       return res.status(403).json({ error: "Not authorized to delete this comment" });
 
     // Remove comment
-    const result = await commentsCollection.updateOne(
+    const result = await historicalArtifactsCollection.updateOne(
       { _id: new ObjectId(id) },
       { $pull: { comments: { _id: new ObjectId(commentId) } } }
     );
