@@ -68,6 +68,11 @@ async function run() {
       .db("historicalArtifactsTracker")
       .collection("artifacts");
 
+    // added new
+    const commentsCollection = client
+      .db("historicalArtifactsTracker")
+      .collection("comments");
+
     // Get all artifacts
     app.get("/artifacts", async (req, res) => {
       const result = await historicalArtifactsCollection.find().toArray();
@@ -114,10 +119,76 @@ async function run() {
       }
     });
 
+//added new
+// POST /artifacts/:id/comments  → Add comment
+app.post("/artifacts/:id/comments", async (req, res) => {
+  const { id } = req.params;
+  const { text, userEmail, userName } = req.body;
+  const comment = {
+    _id: new ObjectId(), // to help delete later
+    text,
+    userEmail,
+    userName,
+    date: new Date(),
+  };
+
+  try {
+    const result = await commentsCollection.updateOne(
+      { _id: new ObjectId(id) },
+      { $push: { comments: comment } }
+    );
+
+    if (result.modifiedCount === 0)
+      return res.status(404).json({ error: "Artifact not found" });
+
+    res.status(200).json(comment);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Failed to add comment" });
+  }
+});
+
+// added new
+// DELETE /artifacts/:id/comments/:commentId  → Delete comment
+app.delete("/artifacts/:id/comments/:commentId", async (req, res) => {
+  const { id, commentId } = req.params;
+  const { userEmail } = req.body; // must send from frontend
+
+  try {
+    // Find artifact first
+    const artifact = await commentsCollection.findOne({
+      _id: new ObjectId(id),
+    });
+    if (!artifact) return res.status(404).json({ error: "Artifact not found" });
+
+    const comment = artifact.comments.find(
+      (c) => c._id.toString() === commentId
+    );
+    if (!comment) return res.status(404).json({ error: "Comment not found" });
+
+    // Check permission
+    if (comment.userEmail !== userEmail)
+      return res.status(403).json({ error: "Not authorized to delete this comment" });
+
+    // Remove comment
+    const result = await commentsCollection.updateOne(
+      { _id: new ObjectId(id) },
+      { $pull: { comments: { _id: new ObjectId(commentId) } } }
+    );
+
+    if (result.modifiedCount === 0)
+      return res.status(400).json({ error: "Failed to delete comment" });
+
+    res.status(200).json({ success: true });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Server error while deleting comment" });
+  }
+});
 
 
 
-    
+
 
     // Get artifacts by user email
     app.get(
@@ -133,11 +204,6 @@ async function run() {
         res.send(result);
       }
     );
-
-
-
-
-
 
     //  Get liked artifacts for a user by email
     app.get("/likedArtifacts", async (req, res) => {
